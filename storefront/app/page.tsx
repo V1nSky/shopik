@@ -1,12 +1,14 @@
 "use client";
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
+import {createClient} from "@supabase/supabase-js";
 import {ArrowUpRight,ArrowDownRight,Search,ShoppingBag,ShieldCheck,Zap,PackageCheck,Sparkles} from "lucide-react";
-import {demoProducts} from "@/lib/products";
+import {demoProducts, type Product} from "@/lib/products";
 export default function Home(){
- const [query,setQuery]=useState(""),[category,setCategory]=useState("Все"),[cart,setCart]=useState<string[]>([]);
+ const [query,setQuery]=useState(""),[category,setCategory]=useState("Все"),[cart,setCart]=useState<string[]>([]),[productData,setProductData]=useState<Product[]>(demoProducts);
+ useEffect(()=>{const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;if(!url||!key)return;let active=true;const db=createClient(url,key);db.from("products").select("id,title,slug,short_description,price,old_price,delivery_type,is_featured,categories(name,slug)").eq("is_active",true).order("sort_order").then(({data,error})=>{if(!active||error||!data?.length)return;setProductData(data.map((p:any)=>({id:p.id,title:p.title,slug:p.slug,category:p.categories?.name??"Другое",categorySlug:p.categories?.slug??"other",description:p.short_description,price:Number(p.price),oldPrice:p.old_price?Number(p.old_price):undefined,featured:p.is_featured,delivery:p.delivery_type})));});return()=>{active=false;};},[]);
  const categories=["Все","Minecraft","Настройка","Дизайн"];
- const products=useMemo(()=>demoProducts.filter(p=>(category==="Все"||p.category===category)&&(`${p.title} ${p.description}`).toLowerCase().includes(query.toLowerCase())),[query,category]);
- const total=cart.reduce((s,id)=>s+(demoProducts.find(p=>p.id===id)?.price??0),0);
+ const products=useMemo(()=>productData.filter(p=>(category==="Все"||p.category===category)&&(`${p.title} ${p.description}`).toLowerCase().includes(query.toLowerCase())),[query,category,productData]);
+ const total=cart.reduce((s,id)=>s+(productData.find(p=>p.id===id)?.price??0),0);
  const add=(id:string)=>setCart(old=>old.includes(id)?old:[...old,id]);
  return <main>
  <header style={{borderBottom:"1px solid #202722",position:"sticky",top:0,zIndex:20,background:"rgba(11,13,12,.9)",backdropFilter:"blur(18px)"}}><div className="wrap" style={{height:76,display:"flex",alignItems:"center",justifyContent:"space-between"}}><a href="#" style={{display:"flex",alignItems:"center",gap:10,fontWeight:900,fontSize:21,letterSpacing:"-.06em"}}><span style={{background:"#c5f467",color:"#10150c",borderRadius:9,padding:"6px 8px"}}>D.</span>DIGI</a><nav className="nav-links" style={{display:"flex",gap:30,fontSize:13,color:"#aab4ac"}}><a href="#catalog">Каталог</a><a href="#how">Как это работает</a><a href="#faq">Вопросы</a></nav><a href="#cart" className="btn btn-ghost" style={{padding:"10px 14px"}}><ShoppingBag size={15}/> Корзина · {cart.length}</a></div></header>
